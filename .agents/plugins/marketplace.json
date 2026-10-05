@@ -1,0 +1,20 @@
+{
+  "name": "geniffy",
+  "interface": {
+    "displayName": "Geniffy"
+  },
+  "plugins": [
+    {
+      "name": "geniffy",
+      "source": {
+        "source": "local",
+        "path": "./plugin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

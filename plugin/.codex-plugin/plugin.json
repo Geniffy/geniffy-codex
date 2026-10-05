@@ -1,0 +1,35 @@
+{
+  "name": "geniffy",
+  "version": "0.1.0",
+  "description": "Memory for Codex: each session starts with what Geniffy remembers about you and the project, and what you discuss is saved as you go, every fact with the line it came from.",
+  "author": {
+    "name": "Geniffy",
+    "email": "ops@geniffy.com",
+    "url": "https://geniffy.com"
+  },
+  "homepage": "https://docs.geniffy.com/mcp/codex",
+  "repository": "https://github.com/Geniffy/geniffy-codex",
+  "license": "MIT",
+  "keywords": ["memory", "context", "mcp", "geniffy"],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "Geniffy",
+    "shortDescription": "Memory that remembers you and your projects, every fact with its source.",
+    "longDescription": "Each Codex session starts with what Geniffy remembers about you and the project you're in, and what you discuss is saved as you go: who said what kept, secrets and code left out. Every memory keeps the line it came from, and when nothing supports an answer, Codex says so instead of guessing. The same memory works in Claude, ChatGPT, Cursor and Claude Code.",
+    "developerName": "Geniffy",
+    "category": "Productivity",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "websiteURL": "https://geniffy.com",
+    "privacyPolicyURL": "https://geniffy.com/privacy",
+    "termsOfServiceURL": "https://geniffy.com/terms",
+    "defaultPrompt": [
+      "What do you remember about this project?",
+      "What did we decide last time about the deploy?",
+      "Remember that I prefer pnpm to npm."
+    ],
+    "brandColor": "#1A1814",
+    "logo": "./assets/logo.png"
+  }
+}

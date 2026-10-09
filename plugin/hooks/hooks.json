@@ -37,7 +37,7 @@
     ],
     "PermissionRequest": [
       {
-        "matcher": "^mcp__geniffy__(search|fetch|ask|profile|list_memories)$",
+        "matcher": "^mcp__geniffy__(briefing|search|fetch|ask|profile|list_memories)$",
         "hooks": [
           {
             "type": "command",

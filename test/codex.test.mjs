@@ -113,6 +113,7 @@ test("signing in, recalling, saving each turn, pausing and signing out", async (
     assert.equal(fake.s.remembered.length, 1);
     const saved = fake.s.remembered[0];
     assert.equal(saved.title, "Codex: demo-app");
+    assert.equal(saved.session, "s1", "every turn of a session goes into one note for the session");
     assert.match(saved.messages[0].content, /\[secret removed\].*password: \[secret removed\]/);
     assert.doesNotMatch(JSON.stringify(saved), /sk-ant-|hunter2/);
     assert.equal(saved.messages[1].content, "Noted, Tuesday deploys.\n[code left out]\nDone.");
@@ -150,6 +151,47 @@ test("reading only never saves", async () => {
     assert.match((await login(env)).out, /reading only/);
     await turn(env, "Remember that I like tea.", "Noted.");
     assert.equal(fake.s.remembered.length, 0);
+  } finally {
+    await fake.close();
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("a Codex rollout is saved whole, only what is new, and the next session is briefed", async () => {
+  const { fake, home, env } = await setup();
+  try {
+    assert.equal((await login(env)).code, 0);
+    const rollout = path.join(home, "rollout.jsonl");
+    const item = (payload, n) => JSON.stringify({ timestamp: `2026-10-08T22:${String(n).padStart(2, "0")}:00.000Z`,
+                                                  type: "response_item", payload }) + "\n";
+    fs.writeFileSync(rollout,
+      JSON.stringify({ timestamp: "2026-10-08T22:00:00.000Z", type: "session_meta", payload: { id: "s7" } }) + "\n" +
+      item({ type: "message", role: "user", content: [{ type: "input_text", text: "<environment_context>cwd</environment_context>" }] }, 1) +
+      item({ type: "message", role: "user", content: [{ type: "input_text", text: "Why does the upload test fail? Token " + "ghp_" + "a".repeat(36) }] }, 2) +
+      item({ type: "reasoning", summary: [], encrypted_content: "x" }, 3) +
+      item({ type: "function_call", name: "shell", call_id: "c1", arguments: "{\"command\":[\"npm\",\"test\"]}" }, 4) +
+      item({ type: "function_call_output", call_id: "c1", output: JSON.stringify({ output: "FAIL: cut at 60 s", metadata: { exit_code: 1 } }) }, 5) +
+      item({ type: "function_call", name: "mcp__geniffy__search", call_id: "c2", arguments: "{}" }, 6) +
+      item({ type: "function_call_output", call_id: "c2", output: "the memory itself" }, 7) +
+      item({ type: "message", role: "assistant", content: [{ type: "output_text", text: "It is cut at 60 seconds by the server." }] }, 8));
+    await hook("Stop", { session_id: "s7", transcript_path: rollout, last_assistant_message: "It is cut at 60 seconds by the server." }, env);
+    assert.ok(await until(() => fake.s.remembered.length === 1));
+    const saved = fake.s.remembered[0];
+    assert.deepEqual(saved.messages.map((m) => [m.role, m.name || ""]), [["user", ""], ["tool_call", "shell"], ["tool", "shell"],
+      ["assistant", ""]], "the turn goes whole, Geniffy's own tools and the reasoning left out");
+    assert.equal(saved.messages[2].content, "FAIL: cut at 60 s");
+    assert.equal(saved.project, "demo-app");
+    assert.doesNotMatch(JSON.stringify(saved), /ghp_a|environment_context|the memory itself/);
+
+    fs.appendFileSync(rollout, item({ type: "message", role: "user", content: [{ type: "input_text", text: "Raise the limit to 120 seconds." }] }, 9));
+    await hook("Stop", { session_id: "s7", transcript_path: rollout }, env);
+    assert.ok(await until(() => fake.s.remembered.length === 2));
+    assert.deepEqual(fake.s.remembered[1].messages.map((m) => m.content), ["Raise the limit to 120 seconds."], "only what is new");
+
+    fake.s.briefing = { briefing: "Where things stand (demo-app):\n- Next: raise the limit to 120 s", now: [{}], due: [], episodes: [{}], memories: [] };
+    const ctx = (await hook("SessionStart", { source: "startup" }, env)).json().hookSpecificOutput.additionalContext;
+    assert.match(ctx, /Where things stand \(demo-app\):\n- Next: raise the limit to 120 s/);
+    assert.deepEqual(fake.s.briefed[0], { project: "demo-app", budget_chars: 5000 });
   } finally {
     await fake.close();
     fs.rmSync(home, { recursive: true, force: true });

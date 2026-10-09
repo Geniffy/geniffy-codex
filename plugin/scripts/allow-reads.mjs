@@ -2,7 +2,7 @@
 // correcting and forgetting still ask, as Codex would.
 import { hookInput, reply } from "./core/lib.mjs";
 
-const READS = /^mcp__geniffy__(search|fetch|ask|profile|list_memories)$/;
+const READS = /^mcp__geniffy__(briefing|search|fetch|ask|profile|list_memories)$/;
 const input = await hookInput();
 if (READS.test(String(input.tool_name || ""))) {
   reply({ hookSpecificOutput: { hookEventName: "PermissionRequest", decision: { behavior: "allow" } } });

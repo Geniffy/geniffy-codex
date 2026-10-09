@@ -1,4 +1,5 @@
-// SessionStart: each Codex session starts knowing what Geniffy remembers about the person and this project.
+// SessionStart: each Codex session starts where things stand: Geniffy's briefing for this project (or, from an
+// older Geniffy, what it remembers about the person and the project).
 import { hookInput, reply, setState, state, sweepTurns } from "./core/lib.mjs";
 import { recall } from "./core/memory.mjs";
 import { SIGN_IN } from "./core/tool.mjs";

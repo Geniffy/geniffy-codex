@@ -45,7 +45,7 @@ if (input.tool_name === "Bash") {
   // a command that ended above zero failed; one piped through tail ends at zero, so its output is read too
   if ((code !== null && code !== 0) || readsFailed(text)) {
     const hand = await onFailure({ session, project: projectName(input.cwd), command, output: text || `exit code ${code}`,
-                                   call: input.tool_use_id });
+                                   call: input.tool_use_id, cwd: input.cwd });
     if (hand) {
       reply({ systemMessage: hand.notice,
               hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: hand.text } });

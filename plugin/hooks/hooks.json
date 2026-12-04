@@ -37,12 +37,24 @@
     ],
     "PermissionRequest": [
       {
-        "matcher": "^mcp__geniffy__(briefing|search|fetch|ask|profile|list_memories)$",
+        "matcher": "^mcp__geniffy__(briefing|search|fetch|ask|profile|list_memories|skills)$",
         "hooks": [
           {
             "type": "command",
             "command": "node -e \"import(require('url').pathToFileURL(require('path').join(process.env.PLUGIN_ROOT||process.env.CLAUDE_PLUGIN_ROOT,'scripts','allow-reads.mjs')).href)\"",
             "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"import(require('url').pathToFileURL(require('path').join(process.env.PLUGIN_ROOT||process.env.CLAUDE_PLUGIN_ROOT,'scripts','after-shell.mjs')).href)\"",
+            "timeout": 8
           }
         ]
       }

@@ -1,6 +1,6 @@
 {
   "name": "geniffy",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Memory for Codex: each session starts with what Geniffy remembers about you and the project, and what you discuss is saved as you go, every fact with the line it came from.",
   "author": {
     "name": "Geniffy",

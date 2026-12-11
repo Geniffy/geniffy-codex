@@ -1,123 +1,167 @@
-// Skills in Codex, run the way Codex runs its hooks (a child process, the hook's JSON on stdin, JSON back on stdout)
-// against a stand-in Geniffy: a failed shell command gets the fix this project learned for that error beside it
-// (secrets removed before the error leaves the computer), a failure hidden behind a pipe too, nothing is said when
-// there is nothing to hand over, a fix that was followed by the command passing is counted as helped, and at the
-// start of a chat each skill is checked against the code on disk.
+// What the project learned, handed to Codex at the moment it is needed, against a stand-in Geniffy: the fix for an error
+// beside the error (secrets out of it before it leaves the computer), however Codex says that a command failed; a warning
+// before a command that did not work last time, and before a file a rule names; the fix a prompt bears on; and at the
+// start of a session each skill checked against the code on disk.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
-import { startFake } from "./fake-geniffy.mjs";
+import { fire, now, repo, rollout, signedIn, tidy, v7, write } from "./world.mjs";
 
-const SCRIPTS = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "plugin", "scripts");
+const CARD = "Skill: When the schema version goes up, rebuild the test fixture\nSteps:\n1. Run python tools/make_fixture.py";
+const FIXTURE = { id: 9, review: "live", only: "SchemaMismatch", card: CARD,
+                  mentions: { files: [], commands: ["python tools/make_fixture.py"], symbols: [] } };
+const LINE = "- Ran python manage.py migrate to fix the failing tests. Why it did not work: it only upgrades data/dev.db.";
+const MIGRATE = { id: 21, review: "live", only: "SchemaMismatch", line: LINE,
+                  mentions: { files: ["tests/sample.db"], commands: ["python manage.py migrate"], symbols: [] } };
+const RULE = { id: 40, kind: "rule", title: "Change the look in calm.css, never in src/v4.css", statement: "Never hand-edit src/v4.css: it is generated.",
+               applies_when: "You style the app.", do: "Edit calm.css, then run the build.", dont: "Open src/v4.css and change it by hand.",
+               why: "The next build writes it again.", example: "" };
+const ERROR = `tests/test_store.py E\nE  app.db.SchemaMismatch: db=3, code=4\nkey ${["sk-", "ant-abcdefghijklmnop1234"].join("")} in env\n4 errors in 0.15s`;
 
-function run(script, { input = {}, env } = {}) {
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, [path.join(SCRIPTS, script)], { env, stdio: ["pipe", "pipe", "pipe"] });
-    let out = "", err = "";
-    child.stdout.on("data", (d) => { out += d; });
-    child.stderr.on("data", (d) => { err += d; });
-    child.on("close", (code) => resolve({ code, out, err, json: () => JSON.parse(out || "{}") }));
-    child.stdin.end(JSON.stringify(input));
-  });
-}
+// What Codex sends the hook after a command: the command, and what it printed.
+let ids = 0;
+const after = (command, tool_response, more = {}) => ["PostToolUse", { turn_id: "t", tool_name: "Bash", tool_use_id: `c${++ids}`,
+                                                                       tool_input: { command }, tool_response, ...more }];
+const given = (out) => out.hookSpecificOutput?.additionalContext || "";
 
-async function signedIn() {
-  const fake = await startFake();
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "geniffy-codex-k-"));
-  const env = { ...process.env, GENIFFY_API_URL: fake.base, GENIFFY_PLUGIN_HOME: home, GENIFFY_NO_BROWSER: "1" };
-  const access = "gnf_at_test";
-  fake.s.access.set(access, { exp: Date.now() + 3600_000, family: "f" });
-  fs.writeFileSync(path.join(home, "credentials.json"), JSON.stringify({
-    access_token: access, refresh_token: "gnf_rt_test", client_id: "c", expires_at: Date.now() + 3600_000,
-    scope: "memory:read memory:write" }));
-  return { fake, home, env };
-}
-
-const CARD = "Skill: Date tests that fail only on CI in the evening: use the project's clock helper\n" +
-  "Use it when: date tests pass on a laptop but fail on CI after 18:30 IST\nSteps:\n" +
-  "1. Replace new Date() with clock.today() in src/dates.ts\n2. Run TZ=UTC npm test -- dates\n" +
-  "How to check: the date tests pass with TZ=UTC";
-const DATES = { id: 9, only: "dates.test", card: CARD, review: "live",
-                mentions: { files: ["src/dates.ts"], commands: ["TZ=UTC npm test -- dates"], symbols: ["clock.today()"] } };
-const ERROR = "FAIL src/dates.test.ts\n  expected 2026-11-30 received 2026-12-01\n" +
-              "  at Object.<anonymous> (src/dates.test.ts:12:5)\nkey sk-" + "ant-abcdefghijklmnop1234 in env";
-
-const shop = path.join(os.tmpdir(), "shop");
-// What Codex sends a PostToolUse hook for a shell command: the command, and what it printed.
-const ran = (fields) => ({ session_id: "s1", turn_id: "u1", cwd: shop, hook_event_name: "PostToolUse", tool_name: "Bash",
-                           tool_use_id: "t1", tool_input: { command: "npm test -- dates" }, ...fields });
-const failedRun = (extra = {}) => ran({ tool_response: `${ERROR}\nTests: 1 failed, 4 passed, 5 total`, ...extra });
-
-test("a failed shell command gets the fix this project learned for that error, as developer context", async () => {
-  const { fake, env } = await signedIn();
-  fake.s.skills = [DATES];
+test("a failed command gets the fix this project learned for that error, and what did not work, however Codex says it failed", async () => {
+  const world = await signedIn();
+  const { fake, home, env } = world;
+  fake.s.skills = [FIXTURE];
+  fake.s.attempts = [MIGRATE];
   try {
-    const r = await run("after-shell.mjs", { input: failedRun(), env });
-    assert.equal(r.code, 0, r.err);
-    const out = r.json();
+    const out = await fire(env, ...after("python -m pytest -q", ERROR));
     assert.equal(out.hookSpecificOutput.hookEventName, "PostToolUse");
-    assert.match(out.hookSpecificOutput.additionalContext, /^Geniffy: this project has a proven fix for an error like this one/);
-    assert.match(out.systemMessage, /Geniffy found a proven fix/);
-    assert.equal(fake.s.matched[0].project, "shop");
-    assert.ok(!fake.s.matched[0].error.includes(`sk-${"ant"}-abcdefghijklmnop1234`), "the secret never leaves the computer");
-  } finally { fake.close(); }
+    assert.match(given(out), /^Geniffy: this project has a proven fix for an error like this one/);
+    assert.ok(given(out).includes(CARD) && given(out).includes(LINE));
+    assert.equal(out.systemMessage, "Geniffy found a proven fix for this error, and what did not work.");
+    assert.deepEqual([fake.s.matched[0].project, fake.s.matched[0].tool, fake.s.matched[0].session], ["demo-app", "codex", "s1"]);
+    assert.ok(!fake.s.matched[0].error.includes("sk-ant-"), "the secret never leaves the computer");
+
+    // older versions: the output as JSON, with its exit code
+    const coded = JSON.stringify({ output: "SchemaMismatch, says the check", metadata: { exit_code: 3 } });
+    assert.ok(given(await fire(env, ...after("make check", coded))).includes(CARD));
+    // a word that opens its line behind the terminal's colours
+    assert.ok(given(await fire(env, ...after("make look | cat", "\u001b[1m\u001b[31mError:\u001b[0m SchemaMismatch"))).includes(CARD));
+    assert.match(fake.s.matched.at(-1).error, /^Error: SchemaMismatch\n/);
+    // newer ones write how it ended to the session's file, and an output that does not read like a failure is one all the same
+    const id = v7(), words = "it wants the one without SchemaMismatch";
+    const file = write(rollout(home, id), now.begins(id), now.ran("k1", "node check.mjs", { output: `${words}\n`, code: 1 }),
+      now.ran("k2", "node check.mjs", { output: `${words}\n`, code: 0 }), now.ran("k3", "node serve.mjs", { output: "Error: SchemaMismatch\n", code: -1 }));
+    const told = (tool_use_id, printed) => fire(env, ...after("node check.mjs", printed, { session_id: id, transcript_path: file, tool_use_id }));
+    assert.ok(given(await told("k1", words)).includes(CARD));
+    const asked = fake.s.matched.length;
+    assert.deepEqual(await told("k2", words), {}, "one that ended well");
+    assert.deepEqual(await told("k3", "Error: SchemaMismatch"), {}, "nor one that was stopped");
+    assert.equal(fake.s.matched.length, asked);
+  } finally {
+    await tidy(world);
+  }
 });
 
-test("an exit code in the output decides, when there is one", async () => {
-  const { fake, env } = await signedIn();
-  fake.s.skills = [DATES];
+test("nothing is said for output that only speaks of errors, an unrelated error, an older Geniffy or a signed-out Codex", async () => {
+  const world = await signedIn();
+  const { fake, home, env } = world;
+  fake.s.skills = [FIXTURE];
   try {
-    const coded = await run("after-shell.mjs", { input: ran({ tool_response: JSON.stringify({ output: "dates.test: expected 2026-11-30", metadata: { exit_code: 1 } }) }), env });
-    assert.match(coded.json().hookSpecificOutput.additionalContext, /proven fix/);
-    const clean = await run("after-shell.mjs", { input: ran({ tool_use_id: "t2", tool_response: "Tests: 5 passed, 5 total" }), env });
-    assert.equal(clean.out, "");
-  } finally { fake.close(); }
-});
-
-test("nothing is said for passing output, an unrelated error, an older Geniffy or a signed-out Codex", async () => {
-  const { fake, home, env } = await signedIn();
-  fake.s.skills = [DATES];
-  try {
-    for (const tool_response of ["Tests: 5 passed, 5 total", "Found 0 errors.", "console.error is used for logs here"]) {
-      const r = await run("after-shell.mjs", { input: ran({ tool_response }), env });
-      assert.equal(r.out, "", tool_response);
+    for (const words of ["Tests: 5 passed, 5 total", "Found 0 errors.", "console.error is used for SchemaMismatch here"]) {
+      assert.deepEqual(await fire(env, ...after("npm test", words)), {}, words);
     }
-    assert.equal(fake.s.matched.length, 0, "a passing command asks Geniffy nothing");
-    const other = await run("after-shell.mjs", { input: ran({ tool_response: "Error: docker: permission denied on the socket" }), env });
-    assert.equal(other.out, "");
+    assert.equal(fake.s.matched.length, 0, "a command that passed asks Geniffy nothing");
+    assert.deepEqual(await fire(env, ...after("docker ps", "Error: docker: permission denied on the socket")), {});
     fake.s.skills = null;
-    assert.equal((await run("after-shell.mjs", { input: failedRun({ tool_use_id: "t3" }), env })).out, "");
-    fake.s.skills = [DATES];
+    assert.deepEqual(await fire(env, ...after("pytest", ERROR)), {});
+    fake.s.skills = [FIXTURE];
     fs.rmSync(path.join(home, "credentials.json"));
-    assert.equal((await run("after-shell.mjs", { input: failedRun({ tool_use_id: "t4" }), env })).out, "");
-  } finally { fake.close(); }
+    assert.deepEqual(await fire(env, ...after("pytest -q", ERROR)), {});
+  } finally {
+    await tidy(world);
+  }
 });
 
-test("the command passing after a fix was handed out is counted as helped", async () => {
-  const { fake, env } = await signedIn();
-  fake.s.skills = [DATES];
+test("a fix that was followed by the command passing is counted as helped, and the same error again as not", async () => {
+  const world = await signedIn();
+  const { fake, env } = world;
+  fake.s.skills = [FIXTURE];
   try {
-    await run("after-shell.mjs", { input: failedRun(), env });
-    await run("after-shell.mjs", { input: ran({ tool_use_id: "t5", tool_input: { command: "TZ=UTC npm test -- dates" }, tool_response: "Tests: 5 passed" }), env });
+    await fire(env, ...after("python -m pytest -q", ERROR));
+    await fire(env, ...after("python tools/make_fixture.py && python -m pytest -q", "5 passed in 0.2s"));
     assert.deepEqual(fake.s.outcomes, [{ id: 9, helped: true }]);
-  } finally { fake.close(); }
+    await fire(env, ...after("python -m pytest -q", ERROR));
+    await fire(env, ...after("python -m pytest -q", ERROR));
+    assert.deepEqual(fake.s.outcomes, [{ id: 9, helped: true }, { id: 9, helped: false }]);
+  } finally {
+    await tidy(world);
+  }
+});
+
+test("before a command that did not work last time, and before a file a rule names, Codex is told once and never stopped", async () => {
+  const world = await signedIn();
+  const { fake, home, env } = world;
+  const { dir } = repo({ "src/v4.css": "a{}", "tests/sample.db": "db", "manage.py": "print(1)\n" });
+  fake.s.skills = [FIXTURE];
+  fake.s.attempts = [MIGRATE];
+  fake.s.rules = [RULE];
+  const runs = (command, session_id = "e1") => fire(env, "PreToolUse", { session_id, cwd: dir, tool_name: "Bash", tool_use_id: "b", tool_input: { command } });
+  const patches = (file, session_id = "e1") => fire(env, "PreToolUse", { session_id, cwd: dir, tool_name: "apply_patch", tool_use_id: "p",
+    tool_input: { command: `*** Begin Patch\n*** Update File: README.md\n@@\n-a\n+b\n*** Update File: ${file}\n@@\n-a{}\n+b{}\n*** End Patch` } });
+  try {
+    assert.deepEqual(await runs("python manage.py migrate"), {}, "before the session's start has kept what the project learned");
+    await fire(env, "SessionStart", { session_id: "e1", cwd: dir });
+    const kept = ["known", "attempts"].map((d) => fs.readFileSync(path.join(home, d, `${path.basename(dir)}.json`), "utf8"));
+    assert.ok(!/hand-edit|did not work/.test(kept.join()), "ids, commands and file names, never what was learned");
+    const warned = await runs("python3 manage.py migrate --noinput 2>&1 | tail -5");
+    assert.ok(given(warned).includes(LINE));
+    assert.deepEqual([warned.hookSpecificOutput.hookEventName, warned.hookSpecificOutput.permissionDecision, warned.decision], ["PreToolUse", undefined, undefined]);
+    assert.deepEqual(await runs("python manage.py migrate"), {}, "once a session");
+    for (const command of ["python -m pytest -q", "git status"]) assert.deepEqual(await runs(command, "e2"), {}, command);
+
+    const rule = given(await patches("src/v4.css"));
+    assert.ok(rule.startsWith("Geniffy: before you change v4.css"));
+    assert.ok(rule.includes("- Rule: Change the look in calm.css, never in src/v4.css. When: You style the app. Do: Edit calm.css, then run the build."));
+    assert.deepEqual(await patches("src/v4.css"), {}, "once a session too");
+    assert.ok(given(await patches("tests/sample.db")).includes(LINE), "a file an attempt that did not work changed");
+    assert.deepEqual(await patches("src/db.py"), {});
+  } finally {
+    await tidy(world, dir);
+  }
+});
+
+test("a prompt gets the fix it bears on once a session, and a project that learned nothing asks nothing", async () => {
+  const world = await signedIn();
+  const { fake, env } = world;
+  const { dir } = repo();
+  fake.s.skills = [{ ...FIXTURE, only: "schema" }];
+  const type = (prompt, session_id = "p1") => fire(env, "UserPromptSubmit", { session_id, cwd: dir, prompt, transcript_path: path.join(dir, "none.jsonl") });
+  try {
+    assert.deepEqual(await type("The schema version went up again and the tests fail"), {});
+    assert.equal(fake.s.matched.length, 0);
+    await fire(env, "SessionStart", { session_id: "p1", cwd: dir });
+    const editor = "# Context from my IDE setup:\n\n## Open tabs: src/db.py\n\n## My request for Codex:\nThe schema version went up again and the tests fail";
+    const out = await type(editor);
+    assert.equal(out.hookSpecificOutput.hookEventName, "UserPromptSubmit");
+    assert.ok(given(out).includes(CARD));
+    assert.equal(out.decision, undefined, "the prompt goes on exactly as typed");
+    assert.equal(fake.s.matched.at(-1).error, "The schema version went up again and the tests fail", "asked with the person's words alone");
+    assert.deepEqual(await type("The schema version went up again, the tests fail once more"), {});
+  } finally {
+    await tidy(world, dir);
+  }
 });
 
 test("at the start of a session, a skill whose file is gone is set aside before the briefing", async () => {
-  const { fake, env } = await signedIn();
-  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "shop-"));
-  execFileSync("git", ["init", "-q"], { cwd: repo });
-  fs.writeFileSync(path.join(repo, "README.md"), "shop\n");
-  fake.s.skills = [DATES];
+  const world = await signedIn();
+  const { fake, env } = world;
+  const { dir } = repo();
+  fake.s.skills = [{ ...FIXTURE, mentions: { files: ["src/dates.ts", "src/db.py"], commands: [], symbols: ["clock.today()"] } }];
   try {
-    const r = await run("session-start.mjs", { input: { session_id: "s1", hook_event_name: "SessionStart", source: "startup", cwd: repo }, env });
-    assert.equal(r.code, 0, r.err);
-    assert.equal(fake.s.checked.length, 1);
-    assert.equal(fake.s.checked[0].ok, false);
-    assert.equal(r.json().hookSpecificOutput.hookEventName, "SessionStart");
-  } finally { fake.close(); fs.rmSync(repo, { recursive: true, force: true }); }
+    // a computer too busy to look at the code within the hook's few seconds leaves it for the next session's start
+    let out;
+    for (let i = 0; i < 3 && !fake.s.checked.length; i++) out = await fire(env, "SessionStart", { session_id: "s3", cwd: dir });
+    assert.deepEqual(fake.s.checked.map((c) => [c.id, c.ok, c.missing.sort()]), [[9, false, ["clock.today()", "src/dates.ts"]]]);
+    assert.equal(out.hookSpecificOutput.hookEventName, "SessionStart");
+  } finally {
+    await tidy(world, dir);
+  }
 });

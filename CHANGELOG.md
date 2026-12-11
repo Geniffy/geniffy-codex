@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.5.0
+
+After this update Codex asks you to review the plugin's hooks again, since they changed: open `/hooks` and trust them.
+
+- **Every session, on your Sessions page.** Each save now says what only Codex sees of the session: its version, the
+  model, the tokens each model used (its sub-agents' too), the branch, the commit the folder is on, where the repository
+  lives (any token in its address removed) and the commits made since the last save. The Geniffy app's Sessions page
+  shows each session with its prompts, every command and edit beside what came back, what failed, and what it taught.
+- **The lines an edit changed.** Each save carries them, for your Sessions page. No model reads them and nothing is
+  learned from them. `GENIFFY_EDIT_LINES=off` sends only which file changed and by how many lines.
+- **A turn you stop is saved too,** and so is a session you close. A save runs in a process of its own, so it finishes
+  after Codex has closed, and one that fails is sent with the next one, or when the next session starts, never twice.
+  What a forked session was given is not saved a second time.
+- **Your message gets what bears on it.** When what you ask bears on a fix this project proved, or on one it tried that
+  did not work, Codex gets it with your message, once a session.
+- **Before a command, and before a file is changed.** Codex is told when an earlier session tried the same command and it
+  did not fix what it was run for, and when a fix that did not work changed the file or one of the project's rules names
+  it. Each is said once a session, and nothing is stopped.
+- **A failure Codex does not name.** How a command ended is now read from the session's own file, so one that fails
+  without an error line is handed its fix as well, and one that was stopped is not taken for a failure.
+- **More secrets are caught on your computer.** A secret is now also known by its name in any form (`DB_PASSWORD=…`,
+  `"client_secret": "…"`), where before some were removed only once they reached Geniffy. Of a file that holds secrets
+  only its name and its line counts are sent, and never what a command that prints one printed.
+- **No odd character stops a save.** Output with a zero byte or half an emoji in it, as some Windows tools print, kept a
+  session from being saved from then on. Both are taken out, and so are a terminal's colours and progress bars.
+- **Windows.** When two of the plugin's hooks use one of its files in the same moment, neither loses what the other wrote:
+  not your sign-in, not how far a session was saved, not a pause.
+- **Worktrees.** A session in a git worktree, made by Codex or by hand, belongs to the project it was made from: it starts
+  with that project's memory and is saved to it.
+- **A fuller briefing.** A session opens with up to 7,000 characters of it, so a project that learned a lot still opens
+  with every one of its rules.
+- **Who a rule is for.** Each request says it comes from Codex, so a rule or a skill kept to other tools is not handed to
+  it, and the Geniffy app can say how many sessions used one. A rule now arrives in one shape: what to do, when, what not
+  to do, and why.
+- **`sessions`,** a memory tool that only reads, runs without asking: what earlier sessions on the project did.
+
 ## 0.4.2
 
 - The shared skills code, as in the Claude Code add-on 0.5.1: every command a line runs is read, on each of its

@@ -14,37 +14,73 @@ of a guess.
 
 ## Install
 
-Add the Geniffy marketplace, then install the plugin from Codex's plugin list:
+In a terminal:
 
 ```bash
 codex plugin marketplace add Geniffy/geniffy-codex
+codex plugin add geniffy@geniffy
 ```
 
-In Codex, open `/plugins`, choose **Geniffy** and install it. Codex then asks you to sign in to Geniffy for the
-memory tools: choose **Allow** in the browser.
+Then three short steps, with no key to copy:
 
-For automatic memory, type `geniffy login` in Codex once. Your browser opens on Geniffy; choose **Allow**. The
-first time, Codex asks you to review the plugin's hooks: open `/hooks` and trust them. The hooks run with Node.js
-18 or later, so `node` needs to be on your `PATH`.
+1. **The memory tools.** Run `codex mcp login geniffy` in the terminal. Your browser opens on Geniffy; choose **Allow**.
+2. **The hooks.** Start Codex. It asks you to review the plugin's hooks before they run: open `/hooks` and trust them
+   (in the desktop app, Settings, Hooks).
+3. **Automatic memory.** Type `geniffy login` in Codex, and choose **Allow** once more.
 
-On a server or in CI there is no browser: set `GENIFFY_API_KEY`, with a key from **API keys** in the Geniffy app, and
-automatic memory uses it instead of a sign-in. It reaches your own memory.
+The hooks run with Node.js 18 or later, so `node` needs to be on your `PATH`. On Windows they work the same with
+PowerShell and with Git Bash.
+
+### On a server or in CI
+
+There is no browser there: set `GENIFFY_API_KEY`, with a key from **API keys** in the Geniffy app, and automatic memory
+uses it instead of a sign-in. It reaches your own memory. Each turn then waits up to eight seconds for its save, so a
+machine that is switched off the moment Codex is done has sent it.
+
+Codex runs hooks only once somebody has trusted them, and a script has nobody to ask. On a machine where every plugin is
+one you chose, pass `--dangerously-bypass-hook-trust` to `codex exec`. For the memory tools, add the key to
+`~/.codex/config.toml`:
+
+```toml
+[mcp_servers.geniffy]
+url = "https://api.geniffy.com/mcp"
+bearer_token_env_var = "GENIFFY_API_KEY"
+```
+
+### Updating
+
+In a terminal:
+
+```bash
+codex plugin marketplace upgrade geniffy
+```
+
+Then restart Codex. When an update changes a hook, Codex asks you to review it again, and leaves it out until you do:
+open `/hooks` and trust it.
 
 ## What it does
 
 | When | What happens |
 | --- | --- |
 | A session starts | Codex gets a short summary: what lasts about you, what is going on now, and what was said before about this project |
-| You send a message | It is kept on your computer until Codex finishes the turn |
-| Codex finishes a turn | The exchange is saved to Geniffy in the background, who said what kept, so your words become facts about you and Codex's do not |
-| A fix works | When a test passes after the change, Geniffy keeps it as a skill: its steps, how to check it, and the line that proved it |
-| A command fails | The skills this project learned for that error are handed to Codex beside it, so a problem solved once is not solved again from zero. A failure hidden behind a pipe (`npm test | tail`) counts too |
+| You send a message | When what you asked bears on a fix this project proved, or one it tried that didn't work, Codex gets it with your message, once a session |
+| Codex finishes a turn | The exchange is saved to Geniffy in the background, who said what kept, so your words become facts about you and Codex's do not. A turn you stop and a session you close are saved as well. Your Sessions page in the Geniffy app shows each session: its prompts, every command and edit, what failed, the model and the tokens used, the branch and the commits made, and what it taught |
+| A fix works | When a test passes after the change, or you say it works, Geniffy keeps it as a skill: its steps, how to check it, and the line that proved it |
+| A fix doesn't work | When a fix is tried and doesn't solve the problem (the command fails, or the same test still fails after it), Geniffy keeps that too: what was tried, why it didn't work and what worked instead. The next session's summary has it |
+| A command fails | The skills this project learned for that error are handed to Codex beside it, with what was tried for it before and didn't work, so a problem solved once is not solved again from zero. A failure hidden behind a pipe (`npm test | tail`) counts too |
+| Codex is about to run a command that didn't work before | Codex is told first, with why and what worked instead. Nothing is stopped: the command runs as usual if Codex still wants it, and each one is mentioned once a session |
+| Codex is about to change a file the project learned about | When a fix that didn't work changed that file, or one of the project's rules names it ("never hand-edit `src/v4.css`"), Codex is told before the edit, once a session. Nothing is stopped |
 | The command passes after it | The skill counts as having helped; the same error coming back counts as not, and a fix that fails three times without helping retires |
-| Codex needs more | The memory tools that only read (`search`, `ask`, `fetch`, `profile`, `list_memories`, `skills`) run without asking; saving, correcting and forgetting ask first |
+| Codex works in a worktree | A session in a git worktree, made by Codex or by hand, belongs to the project it was made from: it starts with that project's memory and is saved to it |
+| Codex needs more | The memory tools that only read (`search`, `ask`, `fetch`, `profile`, `list_memories`, `briefing`, `skills`, `sessions`) run without asking; saving, correcting and forgetting ask first. `sessions` finds what earlier sessions on the project did |
 
-Before a session opens, each skill is checked against the code on disk. A skill whose file or function is gone is
-set aside and never handed out; if it comes back (you were on another branch) the skill does too, and if it is still
-gone a day later the skill retires.
+In the Geniffy app, **Skills, Review** holds what shows only across sessions: work that repeats, things you keep
+correcting, risky actions and costly habits. None of it reaches Codex until you approve it. A team that wants a person
+to approve everything a session teaches first turns that on there.
+
+Before a session opens, each skill, and each fix that didn't work, is checked against the code on disk. One whose file
+or function is gone is set aside and never handed out; if it comes back (you were on another branch) it does too, and if
+it is still gone a day later it retires.
 
 Geniffy learns the facts in each exchange and keeps each one with the line it came from and when it was said. A
 newer fact replaces an older one, and when nothing supports an answer, Codex is told to say so.
@@ -63,8 +99,23 @@ Type these in Codex. The plugin answers them itself: they never reach the model 
 ## What stays on your computer
 
 - **Secrets.** API keys, tokens, passwords, connection-string passwords and private keys are removed before anything
-  is saved, matched by shape (`sk-…`, `ghp_…`, `AKIA…`, `xoxb-…`, `password: …` and more).
-- **Code.** Code blocks are left out: your repository holds your code, and the memory holds what was decided.
+  is saved, matched by shape (`sk-…`, `ghp_…`, `AKIA…`, `xoxb-…`) and by name (`password: …`, `DB_PASSWORD=…` and
+  more). Of a file that holds secrets (`.env`, a key file) only its name and how many of its lines changed are sent,
+  and of a command that prints one (`env`, `cat .env`) never what it printed.
+- **Code.** A long code block is cut short (about 1,200 characters are kept): your repository holds your code, and
+  the memory holds what was decided. Each edit sends the lines it changed, with a few around them and cut to a size, to
+  show on your Sessions page: no model reads them and nothing is learned from them. Set `GENIFFY_EDIT_LINES=off` to send
+  only which file changed and by how many lines.
+- **Failed commands.** Only the error's first and last lines and the command are sent to find a skill, with secrets
+  removed first, and nothing is saved from it.
+- **The skill check.** It reads your files and runs `git` on your computer; only which names were missing is sent.
+- **Fixes that didn't work.** To warn before one runs again, only each one's number and the commands it ran (secrets
+  removed) are kept on your computer; what it says stays in Geniffy and is fetched only when a command matches.
+- **Files a fix or a rule names.** To speak before an edit, only the file names and each one's number are kept on your
+  computer; what it says is fetched only when Codex is about to change that file.
+- **The session's details.** Each save also sends Codex's version, the model, how many tokens each model used (its
+  sub-agents' too), the branch, the commit the folder is on, where the repository lives (with any token in its address
+  removed) and the commits made since the last save, for your Sessions page. Nothing else from git is sent.
 - **Commands.** The Geniffy commands aren't saved.
 - **Everything, while paused.** `geniffy pause` stops saving until you resume.
 - **The sign-in itself** lives in `~/.geniffy/codex/`, readable only by you. `geniffy logout` ends it at Geniffy
@@ -83,7 +134,8 @@ npm test     # node --test, no dependencies
 ```
 
 Set `GENIFFY_API_URL` to point the scripts at another Geniffy server, and `GENIFFY_PLUGIN_HOME` to keep their
-files somewhere other than `~/.geniffy/codex`.
+files somewhere other than `~/.geniffy/codex`. `files.mjs`, `scrub.mjs`, `record.mjs`, `lines.mjs`, `save.mjs`,
+`outbox.mjs` and `skills.mjs` in `plugin/scripts/core` are the same files in every Geniffy add-on.
 
 ## Security
 

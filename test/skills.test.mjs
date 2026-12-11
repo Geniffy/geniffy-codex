@@ -4,9 +4,11 @@
 // start of a session each skill checked against the code on disk.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fire, now, repo, rollout, signedIn, tidy, v7, write } from "./world.mjs";
+import { fileKeys } from "../plugin/scripts/core/moments.mjs";
 
 const CARD = "Skill: When the schema version goes up, rebuild the test fixture\nSteps:\n1. Run python tools/make_fixture.py";
 const FIXTURE = { id: 9, review: "live", only: "SchemaMismatch", card: CARD,
@@ -126,6 +128,20 @@ test("before a command that did not work last time, and before a file a rule nam
   } finally {
     await tidy(world, dir);
   }
+});
+
+test("a project opened through a link is the same project, and a file outside it is not in it", () => {
+  const { dir } = repo({ "src/v4.css": "a{}" });
+  const link = `${dir}-link`;
+  fs.symlinkSync(dir, link, "junction");
+  const place = (file, cwd) => fileKeys(file, cwd).rel;
+  assert.equal(place(path.join(dir, "src", "v4.css"), dir), "src/v4.css");
+  assert.equal(place(path.join(link, "src", "v4.css"), link), "src/v4.css");
+  assert.equal(place(path.join(link, "src", "v4.css"), dir), "src/v4.css");
+  assert.equal(place(path.join(link, "src", "new", "page.tsx"), link), "src/new/page.tsx", "a file that is not there yet");
+  assert.equal(place(path.join(os.tmpdir(), "other.css"), link), null);
+  fs.unlinkSync(link);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test("a prompt gets the fix it bears on once a session, and a project that learned nothing asks nothing", async () => {

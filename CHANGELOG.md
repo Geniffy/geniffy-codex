@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- **A project opened through a link.** When its folder was reached through a link, or a short Windows name for one,
+  Codex was not told what the project learned about a file before changing it. It is now.
+
 ## 0.5.0
 
 After this update Codex asks you to review the plugin's hooks again, since they changed: open `/hooks` and trust them.

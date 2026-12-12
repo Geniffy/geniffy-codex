@@ -63,7 +63,7 @@ open `/hooks` and trust it.
 | When | What happens |
 | --- | --- |
 | A session starts | Codex gets a short summary: what lasts about you, what is going on now, and what was said before about this project |
-| You send a message | When what you asked bears on a fix this project proved, or one it tried that didn't work, Codex gets it with your message, once a session |
+| You send a message | What your memory holds that clearly bears on what you asked comes with it: the memories, rules, skills and lessons, and what was tried before and didn't work. Each thing once a session, and nothing at all when nothing clearly bears on it, which is most messages |
 | Codex finishes a turn | The exchange is saved to Geniffy in the background, who said what kept, so your words become facts about you and Codex's do not. A turn you stop and a session you close are saved as well. Your Sessions page in the Geniffy app shows each session: its prompts, every command and edit, what failed, the model and the tokens used, the branch and the commits made, and what it taught |
 | A fix works | When a test passes after the change, or you say it works, Geniffy keeps it as a skill: its steps, how to check it, and the line that proved it |
 | A fix doesn't work | When a fix is tried and doesn't solve the problem (the command fails, or the same test still fails after it), Geniffy keeps that too: what was tried, why it didn't work and what worked instead. The next session's summary has it |

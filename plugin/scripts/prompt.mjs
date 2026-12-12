@@ -1,7 +1,6 @@
 // UserPromptSubmit: "geniffy login" and the other Geniffy commands are answered here and never reach the model. Any other
-// prompt goes on exactly as typed; when what was asked bears on a fix this project proved, or on one it tried that did
-// not work, Codex gets it with the prompt, once a session (core/moments.mjs). A project that has learned neither asks
-// Geniffy nothing, so nearly every prompt is one small file read.
+// prompt goes on exactly as typed. 0.6: what the project's memory holds that clearly bears on what was asked comes with
+// it, each thing once a session, and nothing when nothing does (core/moments.mjs).
 import { command, run } from "./core/commands.mjs";
 import { canSave, credentials, hookInput, projectName, readJson, reply, turnFile, writeJson } from "./core/lib.mjs";
 import { recallForPrompt } from "./core/moments.mjs";

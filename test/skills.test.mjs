@@ -1,6 +1,6 @@
 // What the project learned, handed to Codex at the moment it is needed, against a stand-in Geniffy: the fix for an error
 // beside the error (secrets out of it before it leaves the computer), however Codex says that a command failed; a warning
-// before a command that did not work last time, and before a file a rule names; the fix a prompt bears on; and at the
+// before a command that did not work last time, and before a file a rule names; what a prompt bears on; and at the
 // start of a session each skill checked against the code on disk.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -144,23 +144,53 @@ test("a project opened through a link is the same project, and a file outside it
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("a prompt gets the fix it bears on once a session, and a project that learned nothing asks nothing", async () => {
+const FACT = "- [2026-12-01] The test fixture is tests/fixtures/sample.db, made by tools/make_fixture.py";
+
+test("a prompt gets what bears on it once a session, and nothing when nothing does", async () => {
   const world = await signedIn();
   const { fake, env } = world;
   const { dir } = repo();
-  fake.s.skills = [{ ...FIXTURE, only: "schema" }];
+  // a Geniffy with turns: what bears on a prompt about the schema, less what the session was told already
+  fake.s.turn = (args) => {
+    const bears = /schema/i.test(args.cue);
+    const lessons = bears ? [{ id: 9 }].filter((x) => !(args.skip_lessons || []).includes(x.id)) : [];
+    const memories = bears ? [{ id: "memory:5" }].filter((x) => !(args.skip_memories || []).includes(x.id)) : [];
+    const parts = [lessons.length && `Skills that apply (proven steps):\n${CARD}`,
+                   memories.length && `What is known (facts):\n${FACT}`].filter(Boolean);
+    return { turn: true, briefing: parts.join("\n"), lessons, attempts: [], memories };
+  };
   const type = (prompt, session_id = "p1") => fire(env, "UserPromptSubmit", { session_id, cwd: dir, prompt, transcript_path: path.join(dir, "none.jsonl") });
   try {
-    assert.deepEqual(await type("The schema version went up again and the tests fail"), {});
-    assert.equal(fake.s.matched.length, 0);
-    await fire(env, "SessionStart", { session_id: "p1", cwd: dir });
     const editor = "# Context from my IDE setup:\n\n## Open tabs: src/db.py\n\n## My request for Codex:\nThe schema version went up again and the tests fail";
     const out = await type(editor);
     assert.equal(out.hookSpecificOutput.hookEventName, "UserPromptSubmit");
-    assert.ok(given(out).includes(CARD));
+    assert.ok(given(out).includes(CARD) && given(out).includes(FACT));
+    assert.equal(out.systemMessage, "Geniffy recalled 2 things for this prompt.");
     assert.equal(out.decision, undefined, "the prompt goes on exactly as typed");
-    assert.equal(fake.s.matched.at(-1).error, "The schema version went up again and the tests fail", "asked with the person's words alone");
+    const asked = fake.s.turns.at(-1);
+    assert.equal(asked.cue, "The schema version went up again and the tests fail", "asked with the person's words alone");
+    assert.equal(asked.turn, true);
+    assert.equal(asked.tool, "codex");
+    // the same again in this session: what it was told is named, and nothing new is said
     assert.deepEqual(await type("The schema version went up again, the tests fail once more"), {});
+    assert.deepEqual([fake.s.turns.at(-1).skip_lessons, fake.s.turns.at(-1).skip_memories], [[9], ["memory:5"]]);
+    // a prompt about something else is told nothing
+    assert.deepEqual(await type("Rename the sidebar component to Nav please", "p2"), {});
+  } finally {
+    await tidy(world, dir);
+  }
+});
+
+test("a Geniffy from before turns sends a whole briefing, so a prompt is told nothing from it", async () => {
+  const world = await signedIn();
+  const { fake, env } = world;
+  const { dir } = repo();
+  fake.s.briefing = { briefing: "Where things stand (demo):\n- Goal: ship", now: [], due: [], lessons: [], episodes: [], memories: [] };
+  try {
+    const out = await fire(env, "UserPromptSubmit", { session_id: "o1", cwd: dir, transcript_path: path.join(dir, "none.jsonl"),
+                                                      prompt: "The schema version went up again and the tests fail" });
+    assert.deepEqual(out, {});
+    assert.equal(fake.s.briefed.at(-1).turn, true);
   } finally {
     await tidy(world, dir);
   }

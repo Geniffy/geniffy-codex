@@ -5,11 +5,12 @@
 // skills. Codex tells this hook what a command printed. How it ended is in the session's file by then (newer versions) or
 // in the output itself (older ones); where neither says it, an output that reads like a failure (a traceback, an error
 // line, failed tests) counts as one.
-import { hookInput, projectName, reply } from "./core/lib.mjs";
+import { hookInput, inFolder, projectName, reply } from "./core/lib.mjs";
 import { onFailure, onSuccess, readsFailed } from "./core/skills.mjs";
 import { commandEnd } from "./core/transcript.mjs";
 
 const input = await hookInput();
+inFolder(input.cwd || process.cwd());   // asked with the sign-in of the place this folder saves into
 
 function commandOf(ti) {
   const c = ti?.command ?? ti?.cmd;

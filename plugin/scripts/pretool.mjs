@@ -7,13 +7,14 @@
 //               Codex is told before it changes it (core/moments.mjs beforeEdit).
 // Each is said once a session, and nearly always this is one small file read and nothing is said.
 import path from "node:path";
-import { credentials, hookInput, projectName, reply } from "./core/lib.mjs";
+import { credentials, hookInput, inFolder, projectName, reply } from "./core/lib.mjs";
 import { beforeEdit, known } from "./core/moments.mjs";
 import { changesInPatch } from "./core/record.mjs";
 import { beforeCommand, keptAttempts } from "./core/skills.mjs";
 
 const input = await hookInput();
 const session = input.session_id, dir = input.cwd || process.cwd(), project = projectName(dir);
+inFolder(dir);   // asked with the sign-in of the place this folder saves into, if anything needs asking
 const asked = input.tool_input?.command ?? input.tool_input?.cmd ?? "";
 const command = Array.isArray(asked) ? asked.join(" ") : String(asked);
 let said = null;

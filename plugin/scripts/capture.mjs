@@ -7,7 +7,9 @@
 //
 // The save itself is a process of its own (core/save.mjs): the hook hands it over and is done, so Codex never waits, and
 // closing it does not cut the save off. Prints nothing: on Stop, a "block" would make Codex carry on.
-import { apiKey, canSave, cursorOf, hookInput, keepCursor, readJson, removeFile, turnFile } from "./core/lib.mjs";
+import {
+  apiKey, canSave, cursorOf, hookInput, keepCursor, placeName, readJson, removeFile, turnFile, workIn,
+} from "./core/lib.mjs";
 import { sizeOf } from "./core/lines.mjs";
 import { handOver, underWay } from "./core/outbox.mjs";
 import { metaOf } from "./core/transcript.mjs";
@@ -23,6 +25,8 @@ const turn = transcript ? null : readJson(turnFile(session));
 if (turn) removeFile(turnFile(session));
 if (!transcript && !turn) process.exit(0);
 
+const dir = input.cwd || turn?.cwd || process.cwd();
+const at = workIn(dir, { pin: true });
 if (!canSave()) {
   // paused, signed out or allowed to read only: what happened meanwhile is never sent, not even later
   const size = transcript ? sizeOf(transcript) : -1, now = new Date().toISOString();
@@ -30,8 +34,9 @@ if (!canSave()) {
   process.exit(0);
 }
 
-const dir = input.cwd || turn?.cwd || process.cwd();
-const job = await handOver({ session, transcript, dir, cwd: dir, event, last: input.last_assistant_message, prompts: turn?.prompts });
+// place: where the session saves now, so a save sent later, from wherever, goes there too
+const job = await handOver({ session, transcript, dir, cwd: dir, event, last: input.last_assistant_message, prompts: turn?.prompts,
+                             ...(apiKey() ? {} : { place: { id: at.id || null, name: placeName(at) } }) });
 
 // A server or CI may switch the machine off as soon as Codex is done, the save with it, so there the end of a turn waits
 // for the save, and the end of the session for as long as Codex lets it: three seconds

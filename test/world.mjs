@@ -50,8 +50,8 @@ function ran(child, input, onStdout) {
 }
 
 // One of the plugin's scripts by its name, as a person runs login.mjs.
-export const script = (name, { input = {}, env, onStdout } = {}) =>
-  ran(spawn(process.execPath, [path.join(PLUGIN, "scripts", name)], { env, stdio: ["pipe", "pipe", "pipe"] }), input, onStdout);
+export const script = (name, { input = {}, env, onStdout, args = [] } = {}) =>
+  ran(spawn(process.execPath, [path.join(PLUGIN, "scripts", name), ...args], { env, stdio: ["pipe", "pipe", "pipe"] }), input, onStdout);
 
 // An event, with what Codex sends every hook and the event's own fields, to the hooks whose matcher takes it. wait: false
 // leaves the save running behind the hook, as Codex sees it.

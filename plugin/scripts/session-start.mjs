@@ -1,18 +1,20 @@
 // SessionStart: each Codex session starts where things stand: Geniffy's briefing for this project (or, from an older
-// Geniffy, what it remembers about the person and the project).
+// Geniffy, what it remembers about the person and the project). 0.7: from the place this folder saves into, the person's
+// own memory or a team's (core/places.mjs), and the person is told once where a folder saves.
 import {
-  canSave, hookInput, jobsWaiting, projectName, reply, setSessionHead, setState, state, sweepTurns,
+  aboutPlaces, canSave, hookInput, jobsWaiting, offLine, projectName, reply, setSessionHead, setState, state, sweepTurns,
+  where, workIn,
 } from "./core/lib.mjs";
 import { recall } from "./core/memory.mjs";
 import { keepKnown } from "./core/moments.mjs";
 import { sendWaiting } from "./core/outbox.mjs";
 import { gitInfo } from "./core/record.mjs";
 import { checkSkills } from "./core/skills.mjs";
-import { SIGN_IN } from "./core/tool.mjs";
 
 const input = await hookInput();
 const session = String(input.session_id || "").slice(0, 200), dir = input.cwd || process.cwd(), project = projectName(dir);
 sweepTurns();
+workIn(dir, { pin: true });   // the place this folder saves into, kept from its first session on
 if (canSave()) {
   sendWaiting();   // what could not be sent when an earlier turn ended
   // the commit the folder is on, so the first save can say which ones the session made (one still being saved from
@@ -34,11 +36,14 @@ if (looked?.listed) {
 }
 const { signedIn, text } = await recall(dir, session);
 const out = { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } };
-// Signed out: a reminder for the person too, once a day, not every session.
+// For the person: a team's sign-in that ended, and where a folder saves the first time it is used on a computer signed in
+// to more than one place, each said once. Signed out, or off in this folder: a reminder once a day, not every session.
+const { once } = aboutPlaces(where());
 const today = new Date().toISOString().slice(0, 10);
 if (!signedIn && state().reminded_on !== today) {
-  out.systemMessage = `Geniffy memory is not signed in yet: ${SIGN_IN} to connect it.`;
   setState({ reminded_on: today });
+  if (!once.length) once.push(offLine(where()));
 }
+if (once.length) out.systemMessage = once.join("\n");
 reply(out);
 process.exit(0);   // not kept open by the connection to Geniffy

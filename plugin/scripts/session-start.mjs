@@ -1,12 +1,14 @@
 // SessionStart: each Codex session starts where things stand: Geniffy's briefing for this project (or, from an older
 // Geniffy, what it remembers about the person and the project). 0.7: from the place this folder saves into, the person's
-// own memory or a team's (core/places.mjs), and the person is told once where a folder saves.
+// own memory or a team's (core/places.mjs), and the person is told once where a folder saves. 0.8: and, in the same
+// words as in every agent (core/labels.mjs), what the briefing recalled, or that nothing is there for the project yet, or
+// that Geniffy could not be reached; and once, what the last session here saved, with its page.
 import {
   aboutPlaces, canSave, hookInput, jobsWaiting, offLine, projectName, reply, setSessionHead, setState, state, sweepTurns,
   where, workIn,
 } from "./core/lib.mjs";
-import { recall } from "./core/memory.mjs";
-import { keepKnown } from "./core/moments.mjs";
+import { opening, recall } from "./core/memory.mjs";
+import { keepKnown, keepNotes } from "./core/moments.mjs";
 import { sendWaiting } from "./core/outbox.mjs";
 import { gitInfo } from "./core/record.mjs";
 import { checkSkills } from "./core/skills.mjs";
@@ -34,7 +36,8 @@ if (looked?.listed) {
     keepKnown(project, looked.listed, looked.gone || []);
   } catch {}
 }
-const { signedIn, text } = await recall(dir, session);
+const told = await recall(dir, session), { signedIn, text } = told;
+if (told.missed && session) keepNotes(session, { unreachable: true });   // said now, so not again with a prompt
 const out = { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } };
 // For the person: a team's sign-in that ended, and where a folder saves the first time it is used on a computer signed in
 // to more than one place, each said once. Signed out, or off in this folder: a reminder once a day, not every session.
@@ -44,6 +47,7 @@ if (!signedIn && state().reminded_on !== today) {
   setState({ reminded_on: today });
   if (!once.length) once.push(offLine(where()));
 }
-if (once.length) out.systemMessage = once.join("\n");
+const lines = [...once, ...opening(told)];
+if (lines.length) out.systemMessage = lines.join("\n");
 reply(out);
 process.exit(0);   // not kept open by the connection to Geniffy

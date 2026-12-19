@@ -82,7 +82,7 @@ test("each repository saves where it was chosen, its owner's others follow, and 
     assert.doesNotMatch(own.out, /This folder saves into/);
     assert.match(own.page, /Connected Your Geniffy memory is connected to Codex\. You can close this tab\./);
     assert.ok(fs.existsSync(path.join(home, "credentials.json")), "Personal's sign-in is where it always was");
-    assert.equal((await start(world, f.billing)).systemMessage, undefined, "one place: nothing new is said");
+    assert.equal((await start(world, f.billing)).systemMessage, "Geniffy: recalled 2 memories", "one place: nothing new is said");
 
     // Signed in to Acme from a work repository: it saves there, and so does the other one of github.com/acme.
     const team = await login(world, f.shipments, ACME);
@@ -94,16 +94,17 @@ test("each repository saves where it was chosen, its owner's others follow, and 
       `there\\. So do your other github\\.com/acme repositories on this computer: ${name(f.billing)}\\. You can close this tab\\.`));
 
     const billing = await start(world, f.billing);
-    assert.equal(billing.systemMessage, undefined);
+    assert.equal(billing.systemMessage, "Geniffy: recalled 2 memories from Acme");
     assert.match(billing.hookSpecificOutput.additionalContext, /^You have the Geniffy memory of Acme, a team this user is in/);
     assert.deepEqual(went(fake, "profile").at(-1), [undefined, ACME.id], "the briefing came from Acme");
 
     // A repository of the same owner, never used: Acme, said once. One outside git: Personal, said once too.
     assert.equal((await start(world, f.api)).systemMessage,
-      `Geniffy saves this folder into Acme, like your other github.com/acme repositories. To choose another place, ${AGAIN}`);
-    assert.equal((await start(world, f.api)).systemMessage, undefined);
+      `Geniffy saves this folder into Acme, like your other github.com/acme repositories. To choose another place, ${AGAIN}\n` +
+      "Geniffy: recalled 2 memories from Acme");
+    assert.equal((await start(world, f.api)).systemMessage, "Geniffy: recalled 2 memories from Acme");
     assert.equal((await start(world, f.loose)).systemMessage, "Geniffy saves this folder into Personal. To save it into Acme " +
-      'instead, choose it when you sign in from this folder: type "geniffy login" in Codex.');
+      'instead, choose it when you sign in from this folder: type "geniffy login" in Codex.\nGeniffy: recalled 2 memories from Personal');
     assert.match((await start(world, f.notes)).hookSpecificOutput.additionalContext, /^You have this user's Geniffy memory/);
 
     // Each turn is saved where its folder saves.
@@ -142,7 +143,7 @@ test("each repository saves where it was chosen, its owner's others follow, and 
     assert.match(out, /^Signed out of Geniffy on this computer, from Personal and Acme, and nothing more is saved from here\./);
     assert.equal(fake.s.revoked.length, 4, "the two replaced along the way, and the two kept");
     for (const left of ["credentials.json", "places", "projects.json"]) assert.ok(!fs.existsSync(path.join(home, left)), left);
-    assert.match((await type(world, f.shipments, "geniffy status")).reason, /^Not signed in to Geniffy/);
+    assert.match((await type(world, f.shipments, "geniffy status")).reason, /^Geniffy for Codex \d+\.\d+\.\d+\.\nNot signed in to Geniffy/);
   } finally {
     await done(world, f);
   }
@@ -194,7 +195,7 @@ test("a refresh refused because its person left the team is said where it happen
     assert.equal(s.systemMessage, 'You\'re no longer in Acme. Sign in again to choose where your agent saves: type "geniffy login" in Codex.');
     assert.ok(!fs.existsSync(file));
     assert.equal((await turn(world, f.shipments, "And did the weekly export run?")).systemMessage, undefined, "said once");
-    assert.match((await type(world, f.shipments, "geniffy status")).reason, /^Not signed in/, "no other place on this computer");
+    assert.match((await type(world, f.shipments, "geniffy status")).reason, /^Geniffy for Codex \d+\.\d+\.\d+\.\nNot signed in/, "no other place on this computer");
   } finally {
     await done(world, f);
   }
@@ -235,7 +236,7 @@ test("signed in to two teams and not to Personal, a folder no one chose for wait
       `Acme and Globex, and no place was chosen for this folder. To choose where it saves, ${AGAIN}`);
     await turn(world, f.loose, "Nothing here should go to either company.");
     assert.equal(went(fake, "remember").length, 0);
-    assert.match((await type(world, f.loose, "geniffy status")).reason, /^Geniffy is off in this folder: .*\nSigned in on this computer to Acme and Globex\.$/);
+    assert.match((await type(world, f.loose, "geniffy status")).reason, /^Geniffy for Codex \d+\.\d+\.\d+\.\nGeniffy is off in this folder: .*\nSigned in on this computer to Acme and Globex\.$/);
     await turn(world, f.billing, "Billing runs on the first.");   // github.com/acme, never used: Acme's
     assert.deepEqual(went(fake, "remember"), [[path.basename(f.billing), ACME.id]]);
   } finally {

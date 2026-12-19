@@ -37,7 +37,7 @@ test("a failed command gets the fix this project learned for that error, and wha
     assert.equal(out.hookSpecificOutput.hookEventName, "PostToolUse");
     assert.match(given(out), /^Geniffy: this project has a proven fix for an error like this one/);
     assert.ok(given(out).includes(CARD) && given(out).includes(LINE));
-    assert.equal(out.systemMessage, "Geniffy found a proven fix for this error, and what did not work.");
+    assert.equal(out.systemMessage, "Geniffy: found a proven fix for this error, and what did not work.");
     assert.deepEqual([fake.s.matched[0].project, fake.s.matched[0].tool, fake.s.matched[0].session], ["demo-app", "codex", "s1"]);
     assert.ok(!fake.s.matched[0].error.includes("sk-ant-"), "the secret never leaves the computer");
 
@@ -165,7 +165,7 @@ test("a prompt gets what bears on it once a session, and nothing when nothing do
     const out = await type(editor);
     assert.equal(out.hookSpecificOutput.hookEventName, "UserPromptSubmit");
     assert.ok(given(out).includes(CARD) && given(out).includes(FACT));
-    assert.equal(out.systemMessage, "Geniffy recalled 2 things for this prompt.");
+    assert.equal(out.systemMessage, "Geniffy: recalled 2 memories");
     assert.equal(out.decision, undefined, "the prompt goes on exactly as typed");
     const asked = fake.s.turns.at(-1);
     assert.equal(asked.cue, "The schema version went up again and the tests fail", "asked with the person's words alone");

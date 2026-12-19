@@ -94,6 +94,26 @@ test("signing in, what a session starts with, pausing and signing out", async ()
   }
 });
 
+test("geniffy feedback goes to the Geniffy team as it was typed, and never to the model or the memory", async () => {
+  const world = await setup();
+  const { fake, env } = world;
+  try {
+    const signedOut = await type(env, "geniffy feedback Recall is fast now.");
+    assert.equal(signedOut.decision, "block");
+    assert.match(signedOut.reason, /Not signed in to Geniffy: type "geniffy login" in Codex\./);
+    assert.equal(fake.s.feedback.length, 0);
+
+    assert.equal((await login(env)).code, 0);
+    const sent = await type(env, "# Context from my IDE setup:\n\n## My request for Codex:\ngeniffy feedback problem: the briefing named the wrong branch\n");
+    assert.equal(sent.decision, "block", "it never reaches the model");
+    assert.match(sent.reason, /The Geniffy team reads every message/);
+    assert.deepEqual(fake.s.feedback.at(-1), { text: "the briefing named the wrong branch", kind: "problem" });
+    assert.equal(fake.s.remembered.length, 0, "nor is it saved as a memory");
+  } finally {
+    await tidy(world);
+  }
+});
+
 test("reading only, and saying no", async () => {
   const world = await setup({ scope: "memory:read" });
   const { fake, home, env } = world;

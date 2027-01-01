@@ -136,7 +136,7 @@ test("reading memory runs without asking; saving, and another server's tools, st
   const world = await signedIn();
   const allowed = async (tool_name) => (await fire(world.env, "PermissionRequest", { tool_name, tool_input: {} })).hookSpecificOutput?.decision?.behavior === "allow";
   try {
-    for (const tool of ["briefing", "search", "fetch", "ask", "profile", "list_memories", "skills", "sessions"]) assert.ok(await allowed(`mcp__geniffy__${tool}`), tool);
+    for (const tool of ["briefing", "search", "fetch", "ask", "profile", "list_memories", "skills", "sessions", "findings"]) assert.ok(await allowed(`mcp__geniffy__${tool}`), tool);
     for (const tool of ["mcp__geniffy__remember", "mcp__geniffy__forget", "mcp__other__search", "Bash"]) assert.ok(!await allowed(tool), tool);
   } finally {
     await tidy(world);

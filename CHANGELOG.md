@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.1
+
+After this update Codex asks you to review the plugin's hooks again, since they changed: open `/hooks` and trust them.
+
+- **Codex says when Geniffy is looking.** As a session opens and as you send a message, Codex shows `Geniffy: retrieving
+  relevant memories` while Geniffy looks, in the same words as Claude Code.
+- **Reading what Geniffy noticed runs without asking.** The memory tool `findings` only reads: what Geniffy noticed across
+  your sessions and left for your review. It now runs without asking, like `sessions` and the other tools that read.
+  Saving, correcting and forgetting still ask first.
+- **A project that is new to Geniffy is said as it is.** In a project it holds nothing about, Codex was told that the
+  memory knew nothing about you either. It is now told to look: what your other work taught is a search away.
+- **A busy computer gets more time.** The hooks that open a session and go with a message may now take 25 seconds instead of
+  15, so when Geniffy cannot be reached, Codex says that instead of a bare `Failed`.
+
 ## 0.8.0
 
 - **What Geniffy did, in the same words in every agent.** A session opens on what it recalled (`Geniffy: recalled where

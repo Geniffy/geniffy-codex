@@ -24,8 +24,8 @@ codex plugin add geniffy@geniffy
 Then three short steps, with no key to copy:
 
 1. **The memory tools.** Run `codex mcp login geniffy` in the terminal. Your browser opens on Geniffy; choose **Allow**.
-2. **The hooks.** Start Codex. It asks you to review the plugin's hooks before they run: open `/hooks` and trust them
-   (in the desktop app, Settings, Hooks).
+2. **The hooks.** Start Codex. It asks you to review the plugin's hooks before they run: trust them there, or later with
+   `/hooks` (in the desktop app, Settings, Hooks).
 3. **Automatic memory.** Type `geniffy login` in Codex, and choose **Allow** once more.
 
 The hooks run with Node.js 18 or later, so `node` needs to be on your `PATH`. On Windows they work the same with
@@ -87,22 +87,24 @@ open `/hooks` and trust it.
 | Codex is about to change a file the project learned about | When a fix that didn't work changed that file, or one of the project's rules names it ("never hand-edit `src/v4.css`"), Codex is told before the edit, once a session. Nothing is stopped |
 | The command passes after it | The skill counts as having helped; the same error coming back counts as not, and a fix that fails three times without helping retires |
 | Codex works in a worktree | A session in a git worktree, made by Codex or by hand, belongs to the project it was made from: it starts with that project's memory and is saved to it |
-| Codex needs more | The memory tools that only read (`search`, `ask`, `fetch`, `profile`, `list_memories`, `briefing`, `skills`, `sessions`) run without asking; saving, correcting and forgetting ask first. `sessions` finds what earlier sessions on the project did |
+| Codex needs more | The memory tools that only read (`search`, `ask`, `fetch`, `profile`, `list_memories`, `briefing`, `skills`, `sessions`, `findings`) run without asking; saving, correcting and forgetting ask first. `sessions` finds what earlier sessions on the project did, and `findings` what Geniffy noticed across them |
 
 In the Geniffy app, **Skills, Review** holds what shows only across sessions: work that repeats, things you keep
-correcting, risky actions and costly habits. None of it reaches Codex until you approve it. A team that wants a person
-to approve everything a session teaches first turns that on there.
+correcting, risky actions and costly habits. None of it is handed to Codex until you approve it; with `findings` Codex
+can read what waits there, and never decides it. A team that wants a person to approve everything a session teaches
+first turns that on there.
 
 Before a session opens, each skill, and each fix that didn't work, is checked against the code on disk. One whose file
 or function is gone is set aside and never handed out; if it comes back (you were on another branch) it does too, and if
 it is still gone a day later it retires.
 
-What you see is said in the same words in every agent. A session opens on what it recalled: `Geniffy: recalled where
-things stand, 2 things due and 5 memories`, or `Geniffy: nothing relevant yet` for a project it holds nothing about. A
-message something bears on gets `Geniffy: recalled 2 memories`, and as the session's saves teach Geniffy, `Geniffy:
-saved 3 memories`. When Geniffy does not answer, `Geniffy: could not reach memory, so nothing was recalled`, once a
-session. The next session here opens with the line that closes this one: `Geniffy: your last session here saved 4
-memories. Review them:` and the session's page.
+What you see is said in the same words in every agent. As a session opens and as you send a message, Codex shows
+`Geniffy: retrieving relevant memories` while Geniffy looks. A session opens on what it recalled: `Geniffy: recalled
+where things stand, 2 things due and 5 memories`, or `Geniffy: nothing relevant yet` for a project it holds nothing
+about. A message something bears on gets `Geniffy: recalled 2 memories`, and as the session's saves teach Geniffy,
+`Geniffy: saved 3 memories`. When Geniffy does not answer, `Geniffy: could not reach memory, so nothing was recalled`,
+once a session. The next session here opens with the line that closes this one: `Geniffy: your last session here saved
+4 memories. Review them:` and the session's page.
 
 Geniffy learns the facts in each exchange and keeps each one with the line it came from and when it was said. A
 newer fact replaces an older one, and when nothing supports an answer, Codex is told to say so.

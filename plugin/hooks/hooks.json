@@ -7,8 +7,9 @@
           {
             "type": "command",
             "command": "node -e \"import(require('url').pathToFileURL(require('path').join(process.env.PLUGIN_ROOT||process.env.CLAUDE_PLUGIN_ROOT,'scripts','session-start.mjs')).href)\"",
-            "timeout": 15,
-            "additionalContextLimit": 6000
+            "timeout": 25,
+            "additionalContextLimit": 6000,
+            "statusMessage": "Geniffy: retrieving relevant memories"
           }
         ]
       }
@@ -19,7 +20,8 @@
           {
             "type": "command",
             "command": "node -e \"import(require('url').pathToFileURL(require('path').join(process.env.PLUGIN_ROOT||process.env.CLAUDE_PLUGIN_ROOT,'scripts','prompt.mjs')).href)\"",
-            "timeout": 15
+            "timeout": 25,
+            "statusMessage": "Geniffy: retrieving relevant memories"
           }
         ]
       }
@@ -50,7 +52,7 @@
     ],
     "PermissionRequest": [
       {
-        "matcher": "^mcp__geniffy__(briefing|search|fetch|ask|profile|list_memories|skills|sessions)$",
+        "matcher": "^mcp__geniffy__(briefing|search|fetch|ask|profile|list_memories|skills|sessions|findings)$",
         "hooks": [
           {
             "type": "command",

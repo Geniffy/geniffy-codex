@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { before, event, fire, jobs, now, project, repo, rollout, said, settled, signIn, signedIn, tidy, until, v7, write } from "./world.mjs";
+import { before, event, fire, jobs, now, pause, project, repo, rollout, said, settled, signIn, signedIn, tidy, until, v7, write } from "./world.mjs";
 
 const SECRET = ["sk-", "ant-abcdefghijklmnop1234"].join("");
 const stateOf = (home) => JSON.parse(fs.readFileSync(path.join(home, "state.json"), "utf8"));
@@ -145,12 +145,12 @@ test("what happens while paused is never sent, and a save that fails goes when t
   const { fake, home, env } = world;
   const id = v7(), file = rollout(home, id), about = { session_id: id, transcript_path: file };
   const paused = (is) => fs.writeFileSync(path.join(home, "state.json"), JSON.stringify({ paused: is }));
-  const ago = (lines) => lines.map((l) => ({ ...l, timestamp: new Date(Date.now() - 500).toISOString() }));
+  const live = (lines) => lines.map((l) => ({ ...l, timestamp: new Date().toISOString() }));
   try {
     paused(true);
-    write(file, now.begins(id), now.turn(), ago(now.typed("Our staging database is in Frankfurt.")));
+    write(file, now.begins(id), now.turn(), live(now.typed("Our staging database is in Frankfurt.")));
     await fire(env, "Stop", about);
-    write(file, ago(now.says("Noted: the staging database is in Frankfurt.")));        // a moment after the hook: still from the pause
+    write(file, live(now.says("Noted: the staging database is in Frankfurt.")));       // after the hook: still from the pause
     paused(false);
     fake.s.refuseAfter = 0;
     write(file, now.typed("The release goes out on Friday."), now.says("Noted, Friday."));
@@ -165,7 +165,7 @@ test("what happens while paused is never sent, and a save that fails goes when t
 
     // signed out in the middle: nothing of it goes later either
     fs.rmSync(path.join(home, "credentials.json"));
-    write(file, ago(now.typed("Nobody should hear this one.")));
+    write(file, live(now.typed("Nobody should hear this one.")));
     await fire(env, "Stop", about);
     signIn(fake, home);
     write(file, now.typed("Signed in again, so this one goes."), now.says("It does."));
@@ -173,6 +173,97 @@ test("what happens while paused is never sent, and a save that fails goes when t
     assert.deepEqual(said(fake.s.remembered[1]), ["Signed in again, so this one goes.", "It does."]);
   } finally {
     await tidy(world);
+  }
+});
+
+test("a turn typed while paused stays out as a whole: saving came back on in the middle of it, or no hook ran", async () => {
+  const world = await signedIn();
+  const { fake, home, env } = world;
+  const { dir, git } = repo();
+  const id = v7(), file = rollout(home, id), about = { session_id: id, transcript_path: file, cwd: dir };
+  const live = (...lines) => write(file, lines.flat().map((l) => ({ ...l, timestamp: new Date().toISOString() })));   // as it happens
+  const elsewhere = async (prompt) => {             // the same computer, another window
+    await pause(30);
+    const { reason } = await fire(env, "UserPromptSubmit", { session_id: "another-window", prompt });
+    await pause(30);
+    return reason;
+  };
+  try {
+    await fire(env, "SessionStart", about);
+    live(now.begins(id, { cwd: dir }), now.turn(), now.typed("The invoices go out on the 3rd."), now.says("Noted, the 3rd."));
+    await fire(env, "Stop", about);
+    assert.equal(fake.s.remembered.length, 1);
+
+    assert.match(await elsewhere("geniffy pause"), /paused/);
+    live(now.turn(), now.typed("Between us: two people leave in March."));
+    fs.writeFileSync(path.join(dir, "src/db.py"), "SCHEMA = 5\n");
+    git("commit", "-q", "-am", "Take two names off the rota");
+    assert.match(await elsewhere("geniffy resume"), /back on/);
+    live(now.says("Understood: two people leave in March."));
+    await fire(env, "Stop", about);
+    assert.equal(fake.s.remembered.length, 1, "nothing of that turn goes, its answer neither");
+
+    await pause(1100);                               // git keeps whole seconds
+    fs.writeFileSync(path.join(dir, "src/db.py"), "SCHEMA = 6\n");
+    git("commit", "-q", "-am", "Write the README");
+    live(now.turn(), now.typed("Now the README."), now.says("Written."));
+    await fire(env, "Stop", about);
+    assert.deepEqual(said(fake.s.remembered[1]), ["Now the README.", "Written."]);
+    assert.deepEqual(fake.s.remembered[1].session_meta.commits.map((c) => c.subject), ["Write the README"]);
+
+    await elsewhere("geniffy pause");
+    live(now.turn(), now.typed("The letter from the bank came."), now.says("Noted."));   // and the window is closed: no hook
+    await elsewhere("geniffy resume");
+    live(now.turn(), now.typed("Back to the tests."), now.says("They pass."));
+    await fire(env, "Stop", about);
+    assert.deepEqual(said(fake.s.remembered[2]), ["Back to the tests.", "They pass."]);
+    assert.ok(!/two people|rota|bank/.test(JSON.stringify(fake.s.remembered)), "nothing from a pause was ever sent");
+
+    await elsewhere("geniffy resume");               // typed when saving was on: nothing is left out for it
+    live(now.turn(), now.typed("And the changelog."));
+    await elsewhere("geniffy resume");
+    live(now.says("Done."));
+    await fire(env, "Stop", about);
+    assert.deepEqual(said(fake.s.remembered[3]), ["And the changelog.", "Done."]);
+  } finally {
+    await tidy(world, dir);
+  }
+});
+
+test("a pause made in the Geniffy app holds here too: what it refused is not sent later", async () => {
+  for (const [how, kept] of [["refused", true], ["told", true], ["refused", false]]) {      // kept: Codex has a file of it
+    const world = await signedIn();
+    const { fake, home, env } = world;
+    const { dir, git } = repo();
+    const id = v7(), file = rollout(home, id), about = { session_id: id, transcript_path: kept ? file : null, cwd: dir };
+    const live = (...lines) => write(file, lines.flat().map((l) => ({ ...l, timestamp: new Date().toISOString() })));
+    const turn = async (words, answer, commit) => {
+      if (kept) live(now.turn(), now.typed(words));
+      else await fire(env, "UserPromptSubmit", { ...about, prompt: words });
+      if (commit) {
+        fs.writeFileSync(path.join(dir, "src/db.py"), `NAME = "${commit}"\n`);
+        git("commit", "-q", "-am", commit);
+      }
+      if (kept) live(now.says(answer));
+      await fire(env, "Stop", { ...about, last_assistant_message: answer });
+    };
+    try {
+      if (kept) live(now.begins(id, { cwd: dir }));
+      await turn("The invoices go out on the 3rd.", "Noted, the 3rd.");
+      fake.s.paused = how;
+      await turn("Between us: two people leave in March.", "Understood, in March.", "Take two names off the rota");
+      assert.deepEqual(jobs(home), [], "nothing waits to be sent again");
+      assert.match(stateOf(home).last_error, /Saving is paused in Geniffy/);
+      fake.s.paused = null;
+      await pause(1100);                             // git keeps whole seconds
+      await fire(env, "SessionStart", { session_id: "next" });
+      await turn("Now the README.", "Written.", "Write the README");
+      assert.deepEqual(fake.s.remembered.map(said), [["The invoices go out on the 3rd.", "Noted, the 3rd."], ["Now the README.", "Written."]]);
+      assert.deepEqual(fake.s.remembered[1].session_meta.commits.map((c) => c.subject), ["Write the README"]);
+      assert.equal(stateOf(home).last_error, null);
+    } finally {
+      await tidy(world, dir);
+    }
   }
 });
 

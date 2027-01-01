@@ -142,7 +142,7 @@ Type these in Codex. The plugin answers them itself: they never reach the model 
   sub-agents' too), the branch, the commit the folder is on, where the repository lives (with any token in its address
   removed) and the commits made since the last save, for your Sessions page. Nothing else from git is sent.
 - **Commands.** The Geniffy commands aren't saved.
-- **Everything, while paused.** `geniffy pause` stops saving until you resume.
+- **Everything, while paused.** `geniffy pause` stops saving until you resume, and what was said in between is never sent later.
 - **The sign-ins themselves**, one for each place, and where each repository saves (its folder, and the owner its
   remote names) live in `~/.geniffy/codex/`, readable only by you. `geniffy logout` ends them at Geniffy and deletes
   them here.

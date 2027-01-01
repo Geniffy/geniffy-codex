@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.2
+
+- **What `env` prints is never sent.** Like `cat .env`, a command that prints every variable (`env`, `printenv`, `export -p`,
+  `Get-ChildItem Env:`, `docker exec web env`) is saved without what it printed. Until now it was sent with the secrets in
+  it removed.
+
 ## 0.8.1
 
 After this update Codex asks you to review the plugin's hooks again, since they changed: open `/hooks` and trust them.

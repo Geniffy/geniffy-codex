@@ -1,7 +1,7 @@
 // 0.8: the person sees the same lines as in every agent (core/labels.mjs): what a session opens with, or that nothing is
 // there for the project yet; what a prompt recalled; what the session's saves taught, as it grows; that Geniffy could not
 // be reached, once a session; and the line that closes the last session here, with its page, once. Codex shows a hook's
-// systemMessage, so they go there; nothing is added for the agent that it does not need. 0.8.1: and, while Geniffy looks,
+// systemMessage, so they go there; nothing is added for the agent that it does not need. 0.8.2: and, while Geniffy looks,
 // a hook's statusMessage.
 import assert from "node:assert/strict";
 import test from "node:test";

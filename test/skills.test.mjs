@@ -196,11 +196,12 @@ test("a Geniffy from before turns sends a whole briefing, so a prompt is told no
   }
 });
 
-test("at the start of a session, a skill whose file is gone is set aside before the briefing", async () => {
+test("at the start of a session, a skill whose code is gone is set aside before the briefing", async () => {
   const world = await signedIn();
   const { fake, env } = world;
   const { dir } = repo();
-  fake.s.skills = [{ ...FIXTURE, mentions: { files: ["src/dates.ts", "src/db.py"], commands: [], symbols: ["clock.today()"] } }];
+  fake.s.skills = [{ ...FIXTURE, mentions: { files: ["src/dates.ts"], commands: [], symbols: ["clock.today()"] } },
+                   { ...FIXTURE, id: 10, mentions: { files: ["src/dates.ts", "src/db.py"], commands: [], symbols: [] } }];   // one is there
   try {
     // a computer too busy to look at the code within the hook's few seconds leaves it for the next session's start
     let out;
